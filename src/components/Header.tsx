@@ -5,7 +5,7 @@ import { formatSyncTimestampDisplay } from '../services/cloudSync';
 interface HeaderProps {
   currentSection: NavigationSection;
   onNavigate: (section: NavigationSection) => void;
-  dateRange: { start: string; end: string } | null;
+  dateRange: { start: string; end: string; weekRangeLabel?: string } | null;
   filteredRecordsCount?: { ot: number; att: number };
   totalRecordsCount: { ot: number; att: number };
   onResetSeedData?: () => Promise<void> | void;
@@ -110,6 +110,11 @@ export const Header: React.FC<HeaderProps> = ({
                       <span>
                         Periodo: <strong className="text-white font-semibold">{dateRange.start}</strong> a{' '}
                         <strong className="text-white font-semibold">{dateRange.end}</strong>
+                        {dateRange.weekRangeLabel && (
+                          <span className="ml-1.5 text-xs text-blue-300 font-medium">
+                            ({dateRange.weekRangeLabel})
+                          </span>
+                        )}
                       </span>
                     ) : (
                       <span className="text-slate-400">Sin datos cargados</span>
@@ -159,6 +164,11 @@ export const Header: React.FC<HeaderProps> = ({
                 <span>
                   Periodo: <strong className="text-white font-semibold">{dateRange.start}</strong> a{' '}
                   <strong className="text-white font-semibold">{dateRange.end}</strong>
+                  {dateRange.weekRangeLabel && (
+                    <span className="ml-1.5 text-[11px] text-blue-300 font-medium">
+                      ({dateRange.weekRangeLabel})
+                    </span>
+                  )}
                 </span>
               ) : (
                 <span className="text-slate-400">Sin datos cargados</span>

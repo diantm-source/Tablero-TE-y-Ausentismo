@@ -5,6 +5,7 @@ import {
   calculateOvertimeEquivalence,
   determineSyndicatedStatus,
   isThirdShift,
+  getISOWeekDateRange,
   getOperationalMonthByWeek,
   getOperationalMonthNumberByWeek,
 } from './businessRules';
@@ -1191,11 +1192,17 @@ function extractPeriodFromWeeklyMatrixSheet(
   // Regla Oficial: El mes operativo se deriva estrictamente del número de semana ISO
   const opMonthName = getOperationalMonthByWeek(weekNumber);
   const opMonthNumber = getOperationalMonthNumberByWeek(weekNumber);
-  month = opMonthNumber;
 
-  const startDateStr = `${foundYear}-${String(month).padStart(2, '0')}-${String(startDay).padStart(2, '0')}`;
-  const endMonth = endDay < startDay ? (month === 12 ? 1 : month + 1) : month;
-  const endDateStr = `${foundYear}-${String(endMonth).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+  // Obtener fechas calendario exactas de la semana ISO (evita desfase cuando la semana operativa pertenece a otro mes, ej. S48 inicia 23-nov pero es DICIEMBRE)
+  const isoRange = getISOWeekDateRange(`${foundYear}-W${String(weekNumber).padStart(2, '0')}`);
+  const calendarMonth = month || opMonthNumber;
+  const fallbackStart = `${foundYear}-${String(calendarMonth).padStart(2, '0')}-${String(startDay).padStart(2, '0')}`;
+  const endMonth = endDay < startDay ? (calendarMonth === 12 ? 1 : calendarMonth + 1) : calendarMonth;
+  const fallbackEnd = `${foundYear}-${String(endMonth).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+
+  const startDateStr = isoRange.start || fallbackStart;
+  const endDateStr = isoRange.end || fallbackEnd;
+  const [sYear, sMonth, sDay] = startDateStr.split('-');
 
   return {
     isoYear: foundYear,
@@ -1205,7 +1212,7 @@ function extractPeriodFromWeeklyMatrixSheet(
     week: `S${String(weekNumber).padStart(2, '0')}`,
     startDate: startDateStr,
     endDate: endDateStr,
-    fechaDisplay: `${String(startDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/${foundYear}`,
+    fechaDisplay: `${sDay}/${sMonth}/${sYear}`,
     periodText: text.trim(),
   };
 }

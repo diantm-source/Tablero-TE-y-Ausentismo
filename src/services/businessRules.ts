@@ -109,19 +109,29 @@ export const OPERATIONAL_CALENDAR: OperationalMonthConfig[] = [
   { monthName: 'AGOSTO', monthNumber: 8, startWeek: 32, endWeek: 35, defaultStartDate: '2026-08-03', defaultEndDate: '2026-08-30' },
   { monthName: 'SEPTIEMBRE', monthNumber: 9, startWeek: 36, endWeek: 39, defaultStartDate: '2026-08-31', defaultEndDate: '2026-09-27' },
   { monthName: 'OCTUBRE', monthNumber: 10, startWeek: 40, endWeek: 44, defaultStartDate: '2026-09-28', defaultEndDate: '2026-11-01' },
-  { monthName: 'NOVIEMBRE', monthNumber: 11, startWeek: 45, endWeek: 48, defaultStartDate: '2026-11-02', defaultEndDate: '2026-11-29' },
-  { monthName: 'DICIEMBRE', monthNumber: 12, startWeek: 49, endWeek: 53, defaultStartDate: '2026-11-30', defaultEndDate: '2026-12-31' },
+  { monthName: 'NOVIEMBRE', monthNumber: 11, startWeek: 45, endWeek: 47, defaultStartDate: '2026-11-02', defaultEndDate: '2026-11-22' },
+  { monthName: 'DICIEMBRE', monthNumber: 12, startWeek: 48, endWeek: 52, defaultStartDate: '2026-11-23', defaultEndDate: '2026-12-27' },
 ];
 
 /**
  * Mapeo de número de semana ISO a Mes Operativo (en mayúsculas).
- * Si la semana es 1, pertenece al bloque de Diciembre/Enero en transición de año (por regla oficial: Diciembre/Enero).
- * La especificación indica:
- * - Semana 49 a 53: DICIEMBRE (incluir también Semana 1 si llegara a existir en transición).
+ * Corte oficial de cierre de año:
+ * - Enero: Semanas 2 a 5
+ * - Febrero: Semanas 6 a 9
+ * - Marzo: Semanas 10 a 13
+ * - Abril: Semanas 14 a 18
+ * - Mayo: Semanas 19 a 22
+ * - Junio: Semanas 23 a 26
+ * - Julio: Semanas 27 a 31
+ * - Agosto: Semanas 32 a 35
+ * - Septiembre: Semanas 36 a 39
+ * - Octubre: Semanas 40 a 44
+ * - Noviembre: Semanas 45 a 47 (3 semanas)
+ * - Diciembre: Semanas 48 a 52 (y 53 / 1 si llegaran a existir en transición de año)
  */
 export function getOperationalMonthByWeek(weekNumber: number): string {
   const w = Number(weekNumber);
-  if (w === 1 || (w >= 49 && w <= 53)) return 'DICIEMBRE';
+  if (w === 1 || (w >= 48 && w <= 53)) return 'DICIEMBRE';
   if (w >= 2 && w <= 5) return 'ENERO';
   if (w >= 6 && w <= 9) return 'FEBRERO';
   if (w >= 10 && w <= 13) return 'MARZO';
@@ -132,8 +142,43 @@ export function getOperationalMonthByWeek(weekNumber: number): string {
   if (w >= 32 && w <= 35) return 'AGOSTO';
   if (w >= 36 && w <= 39) return 'SEPTIEMBRE';
   if (w >= 40 && w <= 44) return 'OCTUBRE';
-  if (w >= 45 && w <= 48) return 'NOVIEMBRE';
+  if (w >= 45 && w <= 47) return 'NOVIEMBRE';
   return 'DICIEMBRE';
+}
+
+/**
+ * Normaliza cualquier identificador de Mes Operativo (nombre con/sin acentos, 'YYYY-MM', '11', 11)
+ * a su clave canónica en mayúsculas ('ENERO' a 'DICIEMBRE').
+ */
+export function normalizeOperationalMonthKey(val: string | number | undefined | null): string {
+  if (val === undefined || val === null || val === '') return '';
+  if (typeof val === 'number') {
+    const conf = OPERATIONAL_CALENDAR.find((c) => c.monthNumber === val);
+    return conf ? conf.monthName : '';
+  }
+  const norm = String(val)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .trim();
+
+  const byName = OPERATIONAL_CALENDAR.find((c) => c.monthName === norm);
+  if (byName) return byName.monthName;
+
+  const ymMatch = norm.match(/^(\d{4})-(\d{1,2})$/);
+  if (ymMatch) {
+    const mNum = parseInt(ymMatch[2], 10);
+    const byNum = OPERATIONAL_CALENDAR.find((c) => c.monthNumber === mNum);
+    return byNum ? byNum.monthName : '';
+  }
+
+  if (/^\d{1,2}$/.test(norm)) {
+    const mNum = parseInt(norm, 10);
+    const byNum = OPERATIONAL_CALENDAR.find((c) => c.monthNumber === mNum);
+    return byNum ? byNum.monthName : '';
+  }
+
+  return norm;
 }
 
 /**
@@ -226,22 +271,21 @@ export function getOperationalMonthDateRange(
   monthNameOrNum: string | number,
   year = 2026
 ): { start: string; end: string; startWeek: number; endWeek: number; monthName: string } {
-  let conf: OperationalMonthConfig | undefined;
-  if (typeof monthNameOrNum === 'number') {
-    conf = OPERATIONAL_CALENDAR.find((c) => c.monthNumber === monthNameOrNum);
-  } else {
-    const norm = String(monthNameOrNum).toUpperCase().trim();
-    conf = OPERATIONAL_CALENDAR.find((c) => c.monthName === norm);
-    if (!conf && /^\d+$/.test(norm)) {
-      const n = parseInt(norm, 10);
-      conf = OPERATIONAL_CALENDAR.find((c) => c.monthNumber === n);
+  let effectiveYear = year;
+  if (typeof monthNameOrNum === 'string') {
+    const ymMatch = monthNameOrNum.trim().match(/^(\d{4})-(\d{1,2})$/);
+    if (ymMatch) {
+      effectiveYear = parseInt(ymMatch[1], 10);
     }
   }
 
+  const canonicalMonth = normalizeOperationalMonthKey(monthNameOrNum);
+  const conf = OPERATIONAL_CALENDAR.find((c) => c.monthName === canonicalMonth);
+
   if (!conf) {
     return {
-      start: `${year}-01-01`,
-      end: `${year}-01-31`,
+      start: `${effectiveYear}-01-05`,
+      end: `${effectiveYear}-02-01`,
       startWeek: 2,
       endWeek: 5,
       monthName: 'ENERO',
@@ -249,12 +293,12 @@ export function getOperationalMonthDateRange(
   }
 
   // Calcular las fechas exactas de las semanas ISO para el año dado
-  const startRange = getISOWeekDateRange(`${year}-W${String(conf.startWeek).padStart(2, '0')}`);
-  const endRange = getISOWeekDateRange(`${year}-W${String(conf.endWeek).padStart(2, '0')}`);
+  const startRange = getISOWeekDateRange(`${effectiveYear}-W${String(conf.startWeek).padStart(2, '0')}`);
+  const endRange = getISOWeekDateRange(`${effectiveYear}-W${String(conf.endWeek).padStart(2, '0')}`);
 
   return {
-    start: startRange.start || conf.defaultStartDate.replace(/^2026/, String(year)),
-    end: endRange.end || conf.defaultEndDate.replace(/^2026/, String(year)),
+    start: startRange.start || conf.defaultStartDate.replace(/^2026/, String(effectiveYear)),
+    end: endRange.end || conf.defaultEndDate.replace(/^2026/, String(effectiveYear)),
     startWeek: conf.startWeek,
     endWeek: conf.endWeek,
     monthName: conf.monthName,

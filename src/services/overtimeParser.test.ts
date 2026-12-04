@@ -912,6 +912,52 @@ describe('Overtime Parser & Traffic Light Logic', () => {
           expect(enriched[0].department).toBe('GENERADOR VAPOR(CALDE');
           expect(enriched[1].department).toBe('GENERADOR VAPOR(CALDE');
         });
+
+        it('classifies Semana 48 (23-29 Nov 2026) under operational month DICIEMBRE while preserving real calendar dates', () => {
+          const wb = XLSX.utils.book_new();
+          const headerRow = ['DEPTO', 'ACTIVO', 'CLAVE', 'NOMBRE', 'ID SAP', 'NV1', 'NV2', '*'];
+          const days = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO', 'DOMINGO'];
+          for (const d of days) {
+            headerRow.push(d, '', '');
+          }
+          headerRow.push('TOTAL');
+
+          const shiftRow = ['', '', '', '', '', '', '', ''];
+          for (let i = 0; i < 7; i++) {
+            shiftRow.push('38', '39', '40');
+          }
+          shiftRow.push('');
+
+          const rowEmp: any[] = ['PRODUCCION', 1, '8001', 'CARLOS VEGA', 'SAP-8001', '', '', ''];
+          rowEmp.push(2.0, '', ''); // Lunes T1 = 2.0 hrs
+          for (let i = 0; i < 18; i++) {
+            rowEmp.push('');
+          }
+          rowEmp.push(2.0);
+
+          const aoa: any[][] = [
+            ['GRUPO INDUSTRIAL', 'DEL 23 AL 29 DE NOVIEMBRE 2026'],
+            ['MATRIZ SEMANAL DE TIEMPO EXTRA - SEMANA 48'],
+            headerRow,
+            shiftRow,
+            rowEmp,
+          ];
+
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          XLSX.utils.book_append_sheet(wb, ws, '23-29 S48');
+
+          const result = parseWeeklyMatrixWorkbook(wb);
+          expect(result.records).toHaveLength(1);
+
+          const rec = result.records[0];
+          expect(rec.weekNumber).toBe(48);
+          expect(rec.monthName).toBe('DICIEMBRE');
+          expect(rec.monthNumber).toBe(12);
+          expect(rec.startDate).toBe('2026-11-23');
+          expect(rec.endDate).toBe('2026-11-29');
+          expect(result.overtimeRecords[0].dateOnly).toBe('2026-11-23');
+          expect(result.overtimeRecords[0].isoWeek).toBe(48);
+        });
       });
     });
   });

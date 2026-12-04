@@ -20,6 +20,7 @@ import {
 } from '../services/cloudSync';
 import { extractBaseTeLeaderCatalog } from '../services/kpiEngine';
 import {
+  extractWeekNumber,
   getOperationalMonthByWeek,
   getOperationalMonthNumberByWeek,
   getISOWeekAndYear,
@@ -53,15 +54,10 @@ export interface PreIndexRecordOptions {
 export function preIndexRecord<T extends Record<string, any>>(record: T): T {
   // 1. Clave de semana: 'YYYY-Wxx'
   let weekKey = '';
-  const wNum = record.isoWeek || record.weekNumber;
-  if (record.isoYear && wNum) {
-    weekKey = `${record.isoYear}-W${String(wNum).padStart(2, '0')}`;
-  } else if (record.week) {
-    const match = String(record.week).match(/\d+/);
-    if (match) {
-      const year = record.isoYear || 2026;
-      weekKey = `${year}-W${match[0].padStart(2, '0')}`;
-    }
+  const wNum = extractWeekNumber(record.isoWeek || record.weekNumber || record.week || record.weekKey);
+  if (wNum) {
+    const year = record.isoYear || 2026;
+    weekKey = `${year}-W${String(wNum).padStart(2, '0')}`;
   }
 
   // 2. Clave de mes operativo: 'YYYY-MM' y nombre 'MES'

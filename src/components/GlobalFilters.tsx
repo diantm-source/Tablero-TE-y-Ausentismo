@@ -1,6 +1,10 @@
 import React, { useMemo } from 'react';
 import { GlobalFilterState } from '../types';
-import { getISOWeekDateRange } from '../services/businessRules';
+import {
+  getISOWeekDateRange,
+  getOperationalMonthByWeek,
+  getOperationalMonthDateRange,
+} from '../services/businessRules';
 import { formatMonthNameDisplay } from '../services/kpiEngine';
 import { MultiSelectFilterDropdown } from './MultiSelectFilterDropdown';
 
@@ -72,16 +76,21 @@ export const GlobalFilters: React.FC<GlobalFiltersProps> = ({
         return {
           value: w,
           label: weekInfo.label,
+          subLabel: weekInfo.weekNum > 0 ? `Mes operativo: ${getOperationalMonthByWeek(weekInfo.weekNum)}` : undefined,
         };
       }),
     [availableWeeks]
   );
   const monthOptions = useMemo(
     () =>
-      availableMonths.map((m) => ({
-        value: m,
-        label: formatMonthNameDisplay(m, availableMonths),
-      })),
+      availableMonths.map((m) => {
+        const range = getOperationalMonthDateRange(m);
+        return {
+          value: m,
+          label: formatMonthNameDisplay(m, availableMonths),
+          subLabel: `Semanas ${range.startWeek} a ${range.endWeek}`,
+        };
+      }),
     [availableMonths]
   );
 

@@ -15,6 +15,7 @@ import {
   getOperationalMonthFromDate,
   getOperationalMonthNumberByWeek,
   isWeekInOperationalMonth,
+  normalizeOperationalMonthKey,
   OPERATIONAL_CALENDAR,
 } from './businessRules';
 import {
@@ -33,6 +34,8 @@ export {
   updateRecordsWithLatestLeaders,
   evaluateTrafficLight,
   extractWeekNumber,
+  getOperationalMonthByWeek,
+  normalizeOperationalMonthKey,
 };
 export type { TrafficLightStatus };
 

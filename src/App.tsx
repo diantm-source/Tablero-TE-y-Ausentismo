@@ -24,7 +24,11 @@ import {
   buildLatestDepartmentLeaderMap,
   updateRecordsWithLatestLeaders,
 } from './services/overtimeParser';
-import { getOperationalMonthDateRange } from './services/businessRules';
+import {
+  extractWeekNumber,
+  getOperationalMonthDateRange,
+  getOperationalMonthNumberByWeek,
+} from './services/businessRules';
 import { syncRemoteAbsences, syncRemoteAll, syncRemoteMatriz } from './services/cloudSync';
 import { sendWorkerTask, buildPrecalculatedCatalogs } from './workers/workerClient';
 import { Header } from './components/Header';
@@ -417,25 +421,27 @@ export default function App() {
       return cachedCatalogs.availableMonths;
     }
     const set = new Set<string>();
-    overtimeRecords.forEach((r) => r.dateOnly && set.add(r.dateOnly.slice(0, 7)));
-    attendanceRecords.forEach((r) => r.date && set.add(r.date.slice(0, 7)));
-    annualOvertimeRecords.forEach((r) => {
-      if (r.fecha && /^\d{4}-\d{2}/.test(r.fecha)) {
-        set.add(r.fecha.slice(0, 7));
-      } else if (r.isoYear && r.monthNumber) {
-        set.add(`${r.isoYear}-${String(r.monthNumber).padStart(2, '0')}`);
+    const addByWeekOrDate = (isoYear?: number, weekVal?: number | string, fallbackDate?: string, fallbackMonthNum?: number) => {
+      const wNum = extractWeekNumber(weekVal);
+      const yr = isoYear || (fallbackDate && /^\d{4}/.test(fallbackDate) ? parseInt(fallbackDate.slice(0, 4), 10) : 2026);
+      if (wNum) {
+        const opMonthNum = getOperationalMonthNumberByWeek(wNum);
+        set.add(`${yr}-${String(opMonthNum).padStart(2, '0')}`);
+        return;
       }
-    });
-    weeklyMatrixRecords.forEach((r) => {
-      if (r.isoYear && r.monthNumber) {
-        set.add(`${r.isoYear}-${String(r.monthNumber).padStart(2, '0')}`);
+      if (fallbackMonthNum) {
+        set.add(`${yr}-${String(fallbackMonthNum).padStart(2, '0')}`);
+        return;
       }
-    });
-    absenceRecords.forEach((r) => {
-      if (r.startDate && /^\d{4}-\d{2}/.test(r.startDate)) {
-        set.add(r.startDate.slice(0, 7));
+      if (fallbackDate && /^\d{4}-\d{2}/.test(fallbackDate)) {
+        set.add(fallbackDate.slice(0, 7));
       }
-    });
+    };
+    overtimeRecords.forEach((r) => addByWeekOrDate(r.isoYear, r.isoWeek || r.weekKey, r.dateOnly));
+    attendanceRecords.forEach((r) => addByWeekOrDate(r.isoYear, r.isoWeek || r.weekKey, r.date));
+    annualOvertimeRecords.forEach((r) => addByWeekOrDate(r.isoYear, r.weekNumber || r.week, r.fecha, r.monthNumber));
+    weeklyMatrixRecords.forEach((r) => addByWeekOrDate(r.isoYear, r.weekNumber || r.week, r.startDate, r.monthNumber));
+    absenceRecords.forEach((r) => addByWeekOrDate(r.isoYear, r.weekNumber || r.week, r.startDate));
     return Array.from(set).sort().reverse();
   }, [cachedCatalogs, overtimeRecords, attendanceRecords, annualOvertimeRecords, weeklyMatrixRecords, absenceRecords]);
 
@@ -562,7 +568,11 @@ export default function App() {
       if (selectedMonths.length === 1 && !selectedMonths.includes('ALL')) {
         const selMonth = selectedMonths[0];
         const range = getOperationalMonthDateRange(selMonth);
-        return { start: range.start, end: range.end };
+        return {
+          start: range.start,
+          end: range.end,
+          weekRangeLabel: `Semana ${range.startWeek} a Semana ${range.endWeek}`,
+        };
       }
     }
 

@@ -3,6 +3,9 @@ import {
   calculateOvertimeHours,
   evaluateAttendance,
   getISOWeekAndYear,
+  getOperationalMonthByWeek,
+  getOperationalMonthDateRange,
+  normalizeOperationalMonthKey,
   isAttendanceEligibleCompany,
   validateOvertimeReason,
   levenshteinDistance,
@@ -101,5 +104,65 @@ describe('Business Rules & ISO 8601 Engine', () => {
     // Unrecognized reason
     const val4 = validateOvertimeReason('motivo totalmente desconocido xyz123', OFFICIAL_REASONS_CATALOG);
     expect(val4.classification).toBe('NO_RECONOCIDO');
+  });
+
+  it('maps ISO weeks to official operational months with year-end cutoff (Nov: 45-47, Dec: 48-52 + 53/1)', () => {
+    expect(getOperationalMonthByWeek(2)).toBe('ENERO');
+    expect(getOperationalMonthByWeek(5)).toBe('ENERO');
+    expect(getOperationalMonthByWeek(6)).toBe('FEBRERO');
+    expect(getOperationalMonthByWeek(9)).toBe('FEBRERO');
+    expect(getOperationalMonthByWeek(10)).toBe('MARZO');
+    expect(getOperationalMonthByWeek(13)).toBe('MARZO');
+    expect(getOperationalMonthByWeek(14)).toBe('ABRIL');
+    expect(getOperationalMonthByWeek(18)).toBe('ABRIL');
+    expect(getOperationalMonthByWeek(19)).toBe('MAYO');
+    expect(getOperationalMonthByWeek(22)).toBe('MAYO');
+    expect(getOperationalMonthByWeek(23)).toBe('JUNIO');
+    expect(getOperationalMonthByWeek(26)).toBe('JUNIO');
+    expect(getOperationalMonthByWeek(27)).toBe('JULIO');
+    expect(getOperationalMonthByWeek(31)).toBe('JULIO');
+    expect(getOperationalMonthByWeek(32)).toBe('AGOSTO');
+    expect(getOperationalMonthByWeek(35)).toBe('AGOSTO');
+    expect(getOperationalMonthByWeek(36)).toBe('SEPTIEMBRE');
+    expect(getOperationalMonthByWeek(39)).toBe('SEPTIEMBRE');
+    expect(getOperationalMonthByWeek(40)).toBe('OCTUBRE');
+    expect(getOperationalMonthByWeek(44)).toBe('OCTUBRE');
+    expect(getOperationalMonthByWeek(45)).toBe('NOVIEMBRE');
+    expect(getOperationalMonthByWeek(46)).toBe('NOVIEMBRE');
+    expect(getOperationalMonthByWeek(47)).toBe('NOVIEMBRE');
+    expect(getOperationalMonthByWeek(48)).toBe('DICIEMBRE');
+    expect(getOperationalMonthByWeek(49)).toBe('DICIEMBRE');
+    expect(getOperationalMonthByWeek(52)).toBe('DICIEMBRE');
+    expect(getOperationalMonthByWeek(53)).toBe('DICIEMBRE');
+    expect(getOperationalMonthByWeek(1)).toBe('DICIEMBRE');
+  });
+
+  it('returns exact header date ranges for NOVIEMBRE (W45-W47) and DICIEMBRE (W48-W52) across all month key formats', () => {
+    expect(normalizeOperationalMonthKey('2026-11')).toBe('NOVIEMBRE');
+    expect(normalizeOperationalMonthKey('2026-12')).toBe('DICIEMBRE');
+
+    const novByName = getOperationalMonthDateRange('NOVIEMBRE', 2026);
+    expect(novByName).toEqual({
+      start: '2026-11-02',
+      end: '2026-11-22',
+      startWeek: 45,
+      endWeek: 47,
+      monthName: 'NOVIEMBRE',
+    });
+
+    const novByYm = getOperationalMonthDateRange('2026-11');
+    expect(novByYm).toEqual(novByName);
+
+    const decByName = getOperationalMonthDateRange('DICIEMBRE', 2026);
+    expect(decByName).toEqual({
+      start: '2026-11-23',
+      end: '2026-12-27',
+      startWeek: 48,
+      endWeek: 52,
+      monthName: 'DICIEMBRE',
+    });
+
+    const decByYm = getOperationalMonthDateRange('2026-12');
+    expect(decByYm).toEqual(decByName);
   });
 });
